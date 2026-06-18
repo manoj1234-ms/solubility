@@ -120,7 +120,7 @@ The core logic has been upgraded to a **Meta-Ensemble Stack** architecture. The 
 
 3. **Multi-Model Meta-Ensemble Logic**:
    - **Model 1: LightGBM (Thermodynamic)**: A high-performance LightGBM model trained on tabular physicochemical and fingerprint data.
-   - **Model 2: Graph Neural Network (AttentiveFP)**: Uses DeepChem's `AttentiveFPModel` to process molecular graph topology for structural feature learning. 
+   - **Model 2: Graph Neural Network (AttentiveFP)**: Uses DeepChem's `AttentiveFPModel` to process 2D molecular graph topology for structural feature learning (Note: AttentiveFP operates on 2D graphs, not 3D conformations).
    - **Fallback Logic**: Implemented a robust fallback mechanism for the GNN. If the DeepChem environment is missing or the graph fails to compile, it simulates the GNN prediction based on LightGBM to ensure the pipeline doesn't crash.
    - **Meta-Learner (Stacking)**: A trained meta-learner takes the individual predictions of LightGBM and GNN and applies learned "Trust Weights" (coefficients) to optimally combine them into the final `logS`.
 
@@ -170,7 +170,7 @@ Upon execution, the model produces a formatted **Prediction Report** in the term
 
 **Execution Summary** (from `src/train_solubility.py`)
 
-- **Dataset**: 9,980 cleaned compounds (70/15/15 split → Train = 6,986, Val = 1,497, Test = 1,497)
+- **Dataset**: 9,980 cleaned compounds (70/15/15 split based on Bemis-Murcko scaffolds → Train = 6,986, Val = 1,497, Test = 1,497)
 - **Feature dimension**: 2,227 (12 physicochemical + 2048 Morgan FP + 167 MACCS)
 - **Optuna LightGBM Search**: 50 trials (matching Exp 6 notebook) → Best Val RMSE ≈ 0.9863  
   Best hyper‑parameters: `{'n_estimators': 1317, 'learning_rate': 0.0240, 'num_leaves': 85, 'max_depth': 11, 'min_child_samples': 12, 'colsample_bytree': 0.507, 'subsample': 0.930, 'reg_alpha': 0.00134, 'reg_lambda': 0.0221, 'random_state': 42, 'verbose': -1, 'n_jobs': -1}`

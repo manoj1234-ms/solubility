@@ -3,7 +3,7 @@ import joblib
 import pickle
 import numpy as np
 import pandas as pd
-from sklearn.metrics import confusion_matrix, accuracy_score
+from sklearn.metrics import confusion_matrix, accuracy_score, mean_squared_error, mean_absolute_error, r2_score
 import warnings
 
 # Suppress the MorganGenerator deprecation warnings from RDKit
@@ -110,7 +110,14 @@ labels = ["Highly Insoluble", "Insoluble", "Moderately Soluble", "Soluble", "Ver
 cm = confusion_matrix(true_classes, pred_classes, labels=labels)
 acc = accuracy_score(true_classes, pred_classes)
 
+rmse = np.sqrt(mean_squared_error(y_test, meta_preds))
+mae = mean_absolute_error(y_test, meta_preds)
+r2 = r2_score(y_test, meta_preds)
+
 print("=== Prediction Evaluation ===")
+print(f"RMSE:     {rmse:.4f}")
+print(f"MAE:      {mae:.4f}")
+print(f"R² Score: {r2:.4f}")
 print(f"Accuracy: {acc:.4f}\n")
 print("Confusion Matrix (rows = true, columns = predicted):")
 print(pd.DataFrame(cm, index=labels, columns=labels))
