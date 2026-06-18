@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+UsersadminDownloadssolubilityvenv312/
+.env
+*.egg-info/
+dist/
+build/
