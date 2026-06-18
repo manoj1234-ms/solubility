@@ -223,11 +223,14 @@ The output CSV contains the following columns:
 | **NumBasicGroups** | Number of basic functional groups |
 | **NumAcidicGroups** | Number of acidic functional groups |
 | **pKa** | Estimated pKa (from cache / ionization engine) |
-| **logD_5.5** | Distribution coefficient at pH 5.5 |
-| **logD_6.5** | Distribution coefficient at pH 6.5 |
-| **logD_7.4** | Distribution coefficient at pH 7.4 (physiological) |
+| **logD_5.5** | Distribution coefficient at pH 5.5 (gastric) |
+| **logD_6.5** | Distribution coefficient at pH 6.5 (intestinal) |
+| **logD_6.8** | Distribution coefficient at pH 6.8 (intestinal) |
+| **logD_7.4** | Distribution coefficient at pH 7.4 (plasma) |
 | **Tm** | Predicted Melting Point (°C) via ML model |
 | **logS_yalkowsky** | Yalkowsky GSE baseline: `0.5 − 0.01·(Tm − 25) − LogP` |
+| **NeutralFraction** | Neutral fraction at pH 7.4 (for Permeability Layer) |
+| **IonizedFraction** | Ionized fraction at pH 7.4 (for Permeability Layer) |
 | **logS_pred** | Meta‑Ensemble predicted log‑solubility |
 | **class_pred** | Qualitative solubility class (Highly Insoluble → Very Soluble) |
 
@@ -235,6 +238,10 @@ The output CSV contains the following columns:
 
 - **Solubility**: `S = 10^(logS)` (mol/L)
 - **Yalkowsky's General Solubility Equation**: `logS = 0.5 − 0.01·(Tm − 25) − LogP`
-- **logD** (for bases): `logD(pH) = LogP − log₁₀(1 + 10^(pKa − pH))`
+- **Ionization (weak acids)**: `pH = pKa + log(A⁻ / HA)` → `logD(pH) = LogP − log₁₀(1 + 10^(pH − pKa))`
+- **Ionization (weak bases)**: `pH = pKa + log(B / BH⁺)` → `logD(pH) = LogP − log₁₀(1 + 10^(pKa − pH))`
+- **LogD calculated at**: pH 5.5 (gastric), pH 6.5 (intestinal), pH 6.8 (intestinal), pH 7.4 (plasma)
+
+> LogD represents actual physiological lipophilicity — more predictive than LogP for absorption, permeability, and ADMET behavior.
 
 You can use this file for downstream analysis, visualisation, or integration into other pipelines.

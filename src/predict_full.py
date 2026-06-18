@@ -92,8 +92,9 @@ OUTPUT_DESC_KEYS = [
     "MW", "TPSA", "LogP", "RotBonds", "HBA", "HBD", "ArRings",
     "FractionCSP3", "Rings", "HeavyAtoms", "AromaticProportion",
     "FormalCharge", "NumBasicGroups", "NumAcidicGroups",
-    "pKa", "logD_5.5", "logD_6.5", "logD_7.4",
-    "Tm", "logS_yalkowsky"
+    "pKa", "logD_5.5", "logD_6.5", "logD_6.8", "logD_7.4",
+    "Tm", "logS_yalkowsky",
+    "NeutralFraction", "IonizedFraction"
 ]
 
 print("Computing full physicochemical descriptors...")

@@ -78,6 +78,7 @@ def compute_descriptors(smiles):
             logd_est = properties_cache[smiles]['logD_7.4']
             logd_55_est = properties_cache[smiles].get('logD_5.5', logd_est)
             logd_65_est = properties_cache[smiles].get('logD_6.5', logd_est)
+            logd_68_est = properties_cache[smiles].get('logD_6.8', logd_est)
             if properties_cache[smiles]['logP'] is not None:
                 logp = properties_cache[smiles]['logP']
         else:
@@ -95,11 +96,21 @@ def compute_descriptors(smiles):
                 logd_est = props.get("logD_7.4", logp)
                 logd_55_est = props.get("logD_5.5", logp)
                 logd_65_est = props.get("logD_6.5", logp)
+                logd_68_est = props.get("logD_6.8", logp)
             except Exception:
                 pka_est = 7.0
-                logd_est = logp
-                logd_55_est = logp
-                logd_65_est = logp
+                # Compute logD from pKa and logP using Henderson-Hasselbalch
+                # Determine if molecule is acidic or basic
+                is_acid = num_acidic > num_basic
+                def _logd(ph, pka, logp_val, acidic):
+                    if acidic:
+                        return logp_val - np.log10(1 + 10**(ph - pka))
+                    else:
+                        return logp_val - np.log10(1 + 10**(pka - ph))
+                logd_55_est = _logd(5.5, pka_est, logp, is_acid)
+                logd_65_est = _logd(6.5, pka_est, logp, is_acid)
+                logd_68_est = _logd(6.8, pka_est, logp, is_acid)
+                logd_est    = _logd(7.4, pka_est, logp, is_acid)
             
         # 3. Predict Melting Point (Tm)
         tm_pred = 25.0 # default baseline room temp in Celsius
@@ -116,6 +127,15 @@ def compute_descriptors(smiles):
         # Aromatic proportion
         aromatic_atoms = sum(1 for atom in mol.GetAtoms() if atom.GetIsAromatic())
         aromatic_prop = aromatic_atoms / heavy_atoms if heavy_atoms > 0 else 0.0
+        
+        # 5. Neutral & Ionized Fractions at pH 7.4 (for Permeability Layer)
+        ph_ref = 7.4
+        is_acid = num_acidic > num_basic
+        if is_acid:
+            ionized_frac = 1 / (1 + 10**(pka_est - ph_ref))
+        else:
+            ionized_frac = 1 / (1 + 10**(ph_ref - pka_est))
+        neutral_frac = 1.0 - ionized_frac
         
         return {
             "MW": mw,
@@ -145,13 +165,18 @@ def compute_descriptors(smiles):
             "logD": logd_est,
             "logD_5.5": logd_55_est,
             "logD_6.5": logd_65_est,
+            "logD_6.8": logd_68_est,
             "logD_7.4": logd_est,
             "LogD74_est": logd_est,
             
             # Melting Point Features
             "Tm": tm_pred,
             "MeltingPoint": tm_pred,
-            "logS_yalkowsky": logS_yalkowsky
+            "logS_yalkowsky": logS_yalkowsky,
+            
+            # Ionization Fractions (at pH 7.4, for Permeability Layer)
+            "NeutralFraction": neutral_frac,
+            "IonizedFraction": ionized_frac
         }
     except Exception as e:
         return {k: 0.0 for k in [
