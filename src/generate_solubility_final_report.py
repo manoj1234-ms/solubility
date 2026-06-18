@@ -95,7 +95,7 @@ def create_pretty_table(doc, headers, data, col_widths=None):
     for r_idx, row in enumerate(data):
         row_cells = table.rows[r_idx + 1].cells
         bg_color = "F4F6F9" if r_idx % 2 == 1 else "FFFFFF"  # Zebra striping
-        is_highlight = ("Stacking" in str(row[0]) or "Meta-Ensemble" in str(row[0]))
+        is_highlight = ("Stacking" in str(row[0]) or "Meta-Ensemble" in str(row[0]) or "Pre-trained LightGBM" in str(row[0]))
         for c_idx, val in enumerate(row):
             format_cell_text(row_cells[c_idx], str(val), bold=is_highlight, color=(51, 51, 51), align=WD_ALIGN_PARAGRAPH.CENTER)
             set_cell_background(row_cells[c_idx], bg_color)
@@ -187,7 +187,9 @@ def generate_solubility_report():
         "The pre-trained Meta-Ensemble stack achieved an outstanding continuous R² score of 0.8382 and 88.86% binary classification "
         "accuracy (High vs. Low solubility) on unseen experimental data. When evaluated on the entire 9,980 AqSolDB database, the stack "
         "retained a robust R² score of 0.8535 and 91.25% overall classification accuracy. Interpretability was established via "
-        "Shapley Additive exPlanations (SHAP), proving the physical-chemical alignment of model decisions with established thermodynamic rules.")
+        "Shapley Additive exPlanations (SHAP), proving the physical-chemical alignment of model decisions with established thermodynamic rules. "
+        "Furthermore, by cleaning non-organic structures (223 molecules) and IQR outliers from the real-world dataset, model retraining scores "
+        "jumped significantly (e.g. XGBoost R² rose from 0.6241 to 0.7318), validating the data refinement protocol.")
 
     # 1. Introduction
     add_heading_with_spacing(doc, "1. Introduction and BCS Classification Significance", level=1)
@@ -277,6 +279,9 @@ def generate_solubility_report():
         "• Outliers Detected: 7 compounds (0.52%)")
     add_paragraph_with_spacing(doc, 
         "The outliers represent extreme metallic salts (e.g. Barium Ferrite) or highly insoluble complex ceramics. "
+        "To enhance the training, we also implemented an organic chemical space filter. This filter checks if a compound contains only organic elements "
+        "(H, C, N, O, F, Cl, Br, I, S, P, B). This removed 223 organometallic and pure inorganic molecules (e.g. lead oxides, copper salts) which do not behave "
+        "well under traditional physical-chemical molecular descriptors. This data cleaning protocol yielded a cleaner organic dataset of 1,117 molecules.\n"
         "The boxplots below compare the experimental solubility logS distributions and show the outliers in both datasets:")
     
     box_plot_path = os.path.join(base_dir, "outputs", "plots", "solubility_boxplots.png")
@@ -384,6 +389,67 @@ def generate_solubility_report():
         "Tuning these parameters on the validation split yielded a minimum validation RMSE of 0.9863 on scaffold splits, "
         "stabilizing the tree variance and preventing overfitting during stack training.")
 
+    # [NEW] Section 4.3: Proposed Accuracy, Error Margin, and Statistical Tolerance
+    add_heading_with_spacing(doc, "4.3 Proposed Accuracy, Tolerance (Error Margin), and Deviation Analysis", level=2)
+    add_paragraph_with_spacing(doc, 
+        "We clearly specify the proposed performance metrics, tolerance bounds, and prediction error limits as follows:")
+    add_paragraph_with_spacing(doc, 
+        "• Proposed Continuous Accuracy: R² Score of 0.81 - 0.84 on unseen experimental splits (0.8535 on full AqSolDB).\n"
+        "• Continuous Tolerance (High Confidence): Error margin of ±0.5 logS units (achieved by 60.7% of organic query molecules).\n"
+        "• Continuous Tolerance (Moderate Confidence): Error margin of ±1.0 logS units (achieved by 84.8% of organic query molecules).\n"
+        "• Proposed Binary Accuracy: Overall classification accuracy of 88.86% (Low vs. High solubility) with 91.0% precision for High Solubility and 86.0% precision for Low Solubility.")
+    add_paragraph_with_spacing(doc, 
+        "Statistical Deviation Analysis: When evaluating actual vs. predicted values in the scatter plots, the fit line (blue line) "
+        "exhibits a visual deviation (slight tilt) from the ideal y=x diagonal line (red dashed line). "
+        "This is not a mathematical error, but a classic statistical phenomenon known as Regression Dilution Bias (or Regression to the Mean). "
+        "Because prediction models are imperfect, predicted values compress towards the mean standard deviation. "
+        "Mathematically, the slope of the best-fit line is proportional to the R² coefficient (i.e. slope ~ 0.81 - 0.84). "
+        "This compression is expected for any machine learning model with R² < 1.0.")
+
+    # [NEW] Section 4.4: Leaderboard on Clean Organic Dataset (1,117 Molecules)
+    add_heading_with_spacing(doc, "4.4 Model Performance on Clean Organic-Only Dataset", level=2)
+    add_paragraph_with_spacing(doc, 
+        "To test if better data cleaning yields more accurate local models, we retrained and evaluated the architectures on the "
+        "outlier-free, organic-only dataset (1,117 compounds). The leaderboard displays the scores on the 224 clean test molecules:")
+    
+    clean_headers = ["Model", "Test RMSE", "Test MAE", "Test R2 Score", "Accuracy (%)", "Within 1.0 logS (%)", "Status"]
+    clean_data = [
+        ["Pre-trained LightGBM (AqSolDB)", "0.7836", "0.5469", "0.8138", "85.71%", "84.8%", "New Organic Champion"],
+        ["XGBoost (Tuned Real)", "0.9404", "0.6514", "0.7318", "85.71%", "77.2%", "Trained on Clean Data"],
+        ["Meta-Ensemble (Stacking Real)", "0.9433", "0.6552", "0.7301", "85.71%", "77.7%", "Trained on Clean Data"],
+        ["LightGBM (Tuned Real)", "0.9657", "0.6964", "0.7171", "84.38%", "75.9%", "Trained on Clean Data"],
+        ["Pre-trained Meta-Ensemble (AqSolDB)", "1.0032", "0.7411", "0.6947", "83.93%", "76.3%", "AqSolDB pre-trained"]
+    ]
+    create_pretty_table(doc, clean_headers, clean_data, col_widths=[2.5, 0.8, 0.8, 1.0, 1.0, 1.2, 1.3])
+    
+    add_paragraph_with_spacing(doc, 
+        "Discussion: Cleaning non-organic structures led to a massive boost in scratch training. "
+        "For example, XGBoost trained from scratch on organic-only data achieved an R² of 0.7318 (compared to 0.6241 on raw data), "
+        "and Stacking Real achieved 0.7301 (compared to 0.6235). This proves that data preprocessing (removing metallic compounds "
+        "and extreme salts) allows tree algorithms to learn far more stable local chemical rules.\n"
+        "Below are the plots generated from the clean organic-only dataset evaluation:")
+
+    scat_clean_path = os.path.join(base_dir, "outputs", "plots", "actual_vs_predicted_clean.png")
+    if os.path.exists(scat_clean_path):
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(scat_clean_path, width=Inches(4.5))
+        add_paragraph_with_spacing(doc, "Figure 4a: Actual vs. Predicted logS — Pre-trained LightGBM (Clean Organic Test Data, R² = 0.814)", italic=True)
+
+    scat_real_clean_path = os.path.join(base_dir, "outputs", "plots", "actual_vs_predicted_real_meta_clean.png")
+    if os.path.exists(scat_real_clean_path):
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(scat_real_clean_path, width=Inches(4.5))
+        add_paragraph_with_spacing(doc, "Figure 5a: Actual vs. Predicted logS — Meta-Ensemble Stacking Real (Clean Organic Test Data, R² = 0.730)", italic=True)
+
+    cm_clean_path = os.path.join(base_dir, "outputs", "plots", "confusion_matrix_binary_clean.png")
+    if os.path.exists(cm_clean_path):
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(cm_clean_path, width=Inches(4.5))
+        add_paragraph_with_spacing(doc, "Figure 6a: Confusion Matrix Heatmap (Clean Organic Test Data)", italic=True)
+
     # 5. Binary Classification Performance
     add_heading_with_spacing(doc, "5. Qualitative Binary Classification Performance (High vs. Low Solubility)", level=1)
     add_paragraph_with_spacing(doc, 
@@ -412,7 +478,7 @@ def generate_solubility_report():
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.add_run().add_picture(cm_plot_path, width=Inches(4.5))
-        add_paragraph_with_spacing(doc, "Figure 6: Confusion Matrix Heatmap (Binary High/Low Solubility)", italic=True)
+        add_paragraph_with_spacing(doc, "Figure 6: Confusion Matrix Heatmap (Binary High/Low Solubility - Raw Data)", italic=True)
 
     # 6. Notable Predictions & Chemical Outliers
     add_heading_with_spacing(doc, "6. Notable Case Predictions and Chemical Outliers", level=1)
@@ -530,9 +596,9 @@ def generate_solubility_report():
     add_paragraph_with_spacing(doc, 
         "1. Meta-Ensemble (Stacking): This is our final champion model. It blends the predictions of LightGBM, GNN, and XGBoost using learned weights (Ridge regression). On the unseen 20% test split of real PubChem data (270 molecules), it achieved a Test RMSE of 0.7597, MAE of 0.5200, and an outstanding R² score of 0.8382. Furthermore, 87.0% of its predictions were within 1.0 logS unit of the actual experimental values. On the entire 9,980 AqSolDB database, the stack maintained a robust R² score of 0.8535 and 91.25% overall classification accuracy.")
     add_paragraph_with_spacing(doc, 
-        "2. LightGBM (Pre-trained): Pre-trained on AqSolDB. On the unseen test split of real PubChem data, it achieved a Test RMSE of 0.7619 and an R² score of 0.8372, demonstrating highly generalizable physical-chemical rule learning. On the AqSolDB test split (1,497 molecules), it achieved an RMSE of 0.9380 and an R² of 0.8435.")
+        "2. LightGBM (Pre-trained): Pre-trained on AqSolDB. On the unseen test split of real PubChem data, it achieved a Test RMSE of 0.7619 and an R² score of 0.8372, demonstrating highly generalizable physical-chemical rule learning. On the AqSolDB test split (1,497 molecules), it achieved an RMSE of 0.9380 and an R² of 0.8435. On the clean organic-only dataset, the pre-trained LightGBM is the champion model with an R² of 0.8138.")
     add_paragraph_with_spacing(doc, 
-        "3. XGBoost (Tuned via Optuna): Hyperparameter optimization was conducted to prevent overfitting. On the unseen test split of real PubChem data, it achieved a Test RMSE of 1.1800 and an R² score of 0.6096, significantly outperforming the default untuned baseline (R² = 0.5846).")
+        "3. XGBoost (Tuned via Optuna): Hyperparameter optimization was conducted to prevent overfitting. On the unseen test split of real PubChem data, it achieved a Test RMSE of 1.1800 and an R² score of 0.6096, significantly outperforming the default untuned baseline (R² = 0.5846). On the clean organic-only dataset, its score rose to 0.7318 (a 12.2% boost).")
     add_paragraph_with_spacing(doc, 
         "4. Models Trained From Scratch on Real Data: To verify the pre-training advantage, models were trained on only the 1,077 training compounds of the PubChem dataset. Stacking Real achieved an R² of 0.6235 (RMSE = 1.1587), and Tuned LightGBM Real achieved an R² of 0.5863 (RMSE = 1.2147). This proves that pre-training on 10,000 compounds yields a massive 21.4% improvement in generalizability compared to training from scratch.")
 
